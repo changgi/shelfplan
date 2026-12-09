@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shelfplan — 서가가 버티는가</title>
+<meta name="description" content="서가 목록(단수·선반 길이·사용·연간 증가·적재 중량)을 붙여넣으면 여유율·포화 시점·적재 균형·하중·번호·값·성장 근거·재배치 여지를 여덟 신호로 판정하고 5년 뒤 포화 서고를 계산합니다. 목록은 브라우저를 떠나지 않습니다.">
+<link rel="canonical" href="https://changgi.github.io/shelfplan/">
+<meta name="theme-color" content="#f3f1e8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Shelfplan">
+<meta property="og:title" content="서가가 버티는가">
+<meta property="og:description" content="서가 여덟 신호 — 여유율·포화 시점·균형·하중·번호·값·성장·재배치. 목록은 전송되지 않습니다.">
+<meta property="og:url" content="https://changgi.github.io/shelfplan/">
+<meta property="og:image" content="https://changgi.github.io/shelfplan/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Shelfplan 화면 — 서가 사용률 단면도와 포화 시점 곡선">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Shelfplan — 서가가 버티는가">
+<meta name="twitter:description" content="어느 서가가 먼저 차고, 어디로 옮길 수 있나. 브라우저 안에서만.">
+<meta name="twitter:image" content="https://changgi.github.io/shelfplan/og.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="assets/app.css" as="style">
+<link rel="stylesheet" href="assets/app.css">
+<script src="i18n.js" data-base="ko" data-slot=".topbar__inner" data-ink="dark" defer></script>
+<style>
+  :focus-visible { outline: 2px solid #8a4b1f; outline-offset: 2px; }
+  a, button, input, select, textarea, summary, [role="button"] { touch-action: manipulation; }
+  html { overflow-x: clip; }
+</style>
+<script id="lang-boot">
+/* 언어를 첫 페인트 전에 정한다 — ?lang → localStorage → 시간대·브라우저 언어. */
+(function () {
+  try {
+    var p = new URLSearchParams(location.search).get('lang');
+    var s = null;
+    try { s = localStorage.getItem('i18n-lang'); } catch (e) {}
+    var l = (p === 'en' || p === 'ko') ? p : (s === 'en' || s === 'ko') ? s :
+      ((Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Seoul' ||
+        String(navigator.language || '').toLowerCase().indexOf('ko') === 0) ? 'ko' : 'en');
+    document.documentElement.lang = l;
+    document.documentElement.setAttribute('data-lang', l);
+    document.documentElement.setAttribute('data-i18n-source', (p === 'en' || p === 'ko') ? 'url' : (s ? 'stored' : 'auto'));
+  } catch (e) {}
+})();
+</script>
+</head>
+<body>
+
+<a class="skip" href="#input">서가 목록 넣기로 바로 가기</a>
+
+<header class="topbar">
+  <div class="wrap topbar__inner">
+    <a class="brand" href="./" aria-label="Shelfplan 홈">
+      <span class="brand__mark" aria-hidden="true">SP</span>
+      <span class="brand__name"><b>Shelfplan</b><span>서가 수용 판정</span></span>
+    </a>
+    <nav class="topnav" aria-label="주요 섹션">
+      <a href="#input">서가</a>
+      <a href="#scorecard">판정</a>
+      <a href="#stacks">단면도</a>
+      <a href="#horizon">포화</a>
+      <a href="#fixes">할 일</a>
+      <a href="#report">보고서</a>
+      <a href="#method">규칙</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<section class="hero" aria-labelledby="hero-title">
+  <div class="wrap hero__grid">
+    <div>
+      <p class="eyebrow">Shelves, one list</p>
+      <h1 id="hero-title">서가가<br>버티는가</h1>
+      <p class="lede">서가 목록을 그대로 넣으면 서가마다 여덟 신호 — 여유율, 포화 시점, 서고 안 적재 균형, 하중, 번호와 위치, 값 품질, 성장 근거, 재배치 여지 — 를 견주어 어느 서가가 먼저 차는지, 어디로 옮길 수 있는지 가려냅니다. 5년 뒤 포화 연도를 계산하고, 목록은 저장되지도 전송되지도 않습니다.</p>
+      <div class="cta-row">
+        <button class="btn" id="sample-busy" type="button">바로 판정하기</button>
+        <a class="btn ghost" href="#input">내 목록 넣기</a>
+        <a class="btn ghost" href="#method">판정 규칙</a>
+      </div>
+      <ul class="proof">
+        <li><b>8</b><span>판정 신호</span></li>
+        <li><b>5</b><span>년 예측</span></li>
+        <li><b>100</b><span>점 만점</span></li>
+        <li><b>0</b><span>전송</span></li>
+      </ul>
+    </div>
+
+    <div class="specimen" aria-label="표본 서가 판정 요약">
+      <div class="specimen__head">
+        <b>표본 · 한빛기록원 성남서고 2026</b>
+        <span>20서가 · 서고 3</span>
+      </div>
+      <div class="specimen__body">
+        <div class="specimen__best">
+          <span class="grade">C</span>
+          <span class="specimen__num">70.3</span>
+          <span class="specimen__unit">/ 100<br>꽉 찬 서가 4</span>
+        </div>
+        <ul class="axis-mini" aria-label="여덟 신호 가운데 넷">
+          <li data-on="0"><i></i>여유율</li>
+          <li data-on="0"><i></i>포화 시점</li>
+          <li data-on="0"><i></i>적재 균형</li>
+          <li data-on="0"><i></i>하중</li>
+        </ul>
+        <table class="mini">
+          <thead><tr><th>서가</th><th>사용률</th><th>여유</th></tr></thead>
+          <tbody>
+            <tr><td>A-03</td><td>100%</td><td>0.0m</td></tr>
+            <tr><td>A-01</td><td>98%</td><td>0.1m</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="specimen__foot"><span>용량 <b>110.7m</b></span><span>사용 <b>88.2m</b></span><span>포화 <b>2028</b></span></div>
+    </div>
+  </div>
+</section>
+
+<section id="input" class="sec" aria-labelledby="input-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">01 — 서가</p>
+      <h2 id="input-title">서가 목록을 그대로 넣으세요</h2>
+      <p class="sec__lede">한 행이 서가 하나입니다. 단수 × 선반 길이가 용량이고, 사용과 연간 증가로 여유와 포화 연도를 셉니다. 머리글 이름으로 열을 찾으므로 순서는 상관없습니다. 목록은 저장되지도 전송되지도 않습니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>서가 목록</h3>
+        <span class="panel__note" id="input-status">—</span>
+      </div>
+      <div class="toolbar">
+        <label class="file"><input type="file" id="file-input" accept=".csv,.tsv,.txt,text/csv,text/plain"><span>목록 파일 고르기</span></label>
+        <button class="btn small ghost" id="sample-busy-2" type="button">표본 — 꽉 차 가는 서고</button>
+        <button class="btn small ghost" id="sample-clean" type="button">표본 — 여유 있는 서고</button>
+        <div class="toolbar__right">
+          <button class="btn small" id="run-btn" type="button">판정하기</button>
+          <button class="btn small ghost" id="clear-btn" type="button">비우기</button>
+        </div>
+      </div>
+      <label class="visually-hidden" for="doc-text">서가 목록</label>
+      <textarea id="doc-text" cols="120" rows="12" spellcheck="false"></textarea>
+      <div class="toolbar toolbar--after">
+        <label class="field" for="years-select"><span>예측 기간</span></label>
+        <select class="text-input" id="years-select">
+          <option value="3">3년</option>
+          <option value="5" selected>5년</option>
+          <option value="8">8년</option>
+          <option value="10">10년</option>
+        </select>
+        <label class="field" for="start-input"><span>기준 연도</span></label>
+        <input class="text-input narrow" id="start-input" type="number" min="2000" max="2099" step="1" value="2026">
+        <label class="field" for="fill-select"><span>여유 기준</span></label>
+        <select class="text-input" id="fill-select">
+          <option value="85">85% 넘으면 빠듯</option>
+          <option value="80">80% 넘으면 빠듯</option>
+          <option value="90">90% 넘으면 빠듯</option>
+        </select>
+      </div>
+      <p class="hint" id="input-hint">머리글 <code>서고, 서가, 단수, 선반길이(m), 사용(m), 연간증가(m), 적재중량(kg), 적재한도(kg)</code> — 용량은 단수 × 선반길이입니다. 연간증가가 없으면 포화 시점을 계산하지 못하고, 그 사실과 함께 성장 근거 신호에서 감점합니다.</p>
+    </div>
+  </div>
+</section>
+
+<section id="scorecard" class="sec sec--alt" aria-labelledby="score-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">02 — 판정</p>
+      <h2 id="score-title">어느 서가부터 손댈까</h2>
+      <p class="sec__lede">점수는 여덟 신호의 합입니다. 점수와 별도로, 이 목록만으로는 알 수 없는 것(선반 위 기록물의 실제 무게 배분, 서고 바닥 하중 한도, 서가 자체의 노후)을 늘 함께 적습니다.</p>
+    </div>
+
+    <div class="score-grid">
+      <div class="panel score-panel">
+        <div class="panel__head"><h3>수용 정합 점수</h3><span class="panel__note" id="score-note">—</span></div>
+        <div class="score-big">
+          <span class="grade grade--lg" id="grade">—</span>
+          <span class="score-num" id="score">—</span>
+          <span class="score-unit">/ 100</span>
+        </div>
+        <div class="gate" id="gate">—</div>
+        <ul class="counts">
+          <li><b id="c-high">0</b><span>높음</span></li>
+          <li><b id="c-med">0</b><span>보통</span></li>
+          <li><b id="c-low">0</b><span>낮음</span></li>
+        </ul>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head"><h3>여덟 신호</h3><span class="panel__note" id="axes-note">—</span></div>
+        <div class="axes" id="axis-bars"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>발견한 것</h3>
+        <div class="segmented" role="group" aria-label="심각도 필터">
+          <button class="seg" data-sev="all" aria-pressed="true" type="button">전체</button>
+          <button class="seg" data-sev="high" aria-pressed="false" type="button">높음</button>
+          <button class="seg" data-sev="med" aria-pressed="false" type="button">보통</button>
+          <button class="seg" data-sev="low" aria-pressed="false" type="button">낮음</button>
+        </div>
+      </div>
+      <ul class="findings" id="findings" aria-live="polite"></ul>
+    </div>
+  </div>
+</section>
+
+<section id="stacks" class="sec" aria-labelledby="stacks-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">03 — 단면도</p>
+      <h2 id="stacks-title">서고마다 어디까지 찼나</h2>
+      <p class="sec__lede">막대 하나가 서가 하나이고, 옅은 선은 용량, 붉은 구간은 85%를 넘은 부분입니다. 100%를 넘은 서가는 막대가 끝까지 차고 숫자가 100을 넘습니다. 서고를 골라 볼 수 있습니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head">
+        <h3>서가 사용률</h3>
+        <div class="toolbar__right">
+          <div class="segmented" role="group" aria-label="서고 필터">
+            <button class="seg2" data-room="all" aria-pressed="true" type="button">전체 서고</button>
+          </div>
+          <span class="panel__note" id="stacks-note">—</span>
+        </div>
+      </div>
+      <div class="sbar-chart" id="stack-chart" aria-live="polite"></div>
+      <ul class="legend">
+        <li data-k="ok"><i></i>여유</li>
+        <li data-k="watch"><i></i>주의 80%</li>
+        <li data-k="tight"><i></i>빠듯 85%</li>
+        <li data-k="over"><i></i>초과 100%</li>
+      </ul>
+      <ul class="vc-kpis">
+        <li><b id="k-stacks">0</b><span>서가</span></li>
+        <li><b id="k-cap">—</b><span>용량</span></li>
+        <li><b id="k-used">—</b><span>사용</span></li>
+        <li><b id="k-rate">—</b><span>사용률</span></li>
+      </ul>
+    </div>
+
+    <div class="table-scroll">
+      <table class="grid" id="stack-table">
+        <thead><tr><th>서고</th><th>서가</th><th>단수</th><th>용량</th><th>사용</th><th>사용률</th><th>여유</th><th>연간증가</th><th>포화까지</th><th>적재율</th><th>상태</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="horizon" class="sec sec--alt" aria-labelledby="horizon-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">04 — 포화</p>
+      <h2 id="horizon-title">몇 년 뒤 차는가, 어디로 옮길 수 있나</h2>
+      <p class="sec__lede">서고마다 지금 사용에서 연간 증가를 더해 그린 선과 용량입니다. 선이 위의 용량선을 넘는 해가 포화 연도이고, 아래 표는 꽉 찬 서가의 초과분을 같은 서고의 빈 서가가 받을 수 있는지 계산합니다.</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head"><h3>서고별 사용과 용량</h3><span class="panel__note" id="horizon-note">—</span></div>
+      <div class="trend" id="room-chart"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__head"><h3>배치 제안</h3><span class="panel__note" id="move-note">—</span></div>
+      <div class="table-scroll">
+        <table class="grid grid--tight" id="move-table">
+          <thead><tr><th>서고</th><th>옮기는 서가</th><th>필요한 공간</th><th>받을 서가</th><th>받을 여유</th><th>판정</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p class="hint" id="move-hint">—</p>
+    </div>
+  </div>
+</section>
+
+<section id="fixes" class="sec" aria-labelledby="fixes-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">05 — 할 일</p>
+      <h2 id="fixes-title">이번 분기에 할 세 가지</h2>
+      <p class="sec__lede">점수를 가장 많이 잃은 신호부터 정합니다. 고친 뒤 같은 목록을 다시 넣어 포화 연도가 어떻게 움직이는지 남기세요.</p>
+    </div>
+    <div class="fixes" id="fix-cards"></div>
+    <div class="panel">
+      <div class="panel__head"><h3>확인 목록</h3><span class="panel__note" id="fix-note">—</span></div>
+      <ol class="report" id="fix-list"></ol>
+    </div>
+  </div>
+</section>
+
+<section id="report" class="sec sec--alt" aria-labelledby="report-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">06 — 보고서</p>
+      <h2 id="report-title">숫자에 조건을 붙여</h2>
+      <p class="sec__lede">문장마다 그 숫자가 나온 조건(서가 수·예측 기간·기준 연도·여유 기준·규칙 버전)을 함께 적습니다. 이 보고서는 기록물의 내용을 판정하지 않고, 서가에서 확인할 자리만 남깁니다.</p>
+    </div>
+    <div class="panel">
+      <ol class="report" id="report-body"></ol>
+      <div class="toolbar">
+        <button class="btn small ghost" id="copy-report" type="button">문장 복사</button>
+        <button class="btn small ghost" id="export-md" type="button">Markdown 저장</button>
+        <button class="btn small ghost" id="export-csv" type="button">CSV 저장</button>
+        <button class="btn small ghost" id="print-report" type="button">인쇄 · PDF</button>
+      </div>
+      <p class="hint" id="report-status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section id="method" class="sec" aria-labelledby="method-title">
+  <div class="wrap">
+    <div class="sec__head">
+      <p class="sec__num">07 — 규칙</p>
+      <h2 id="method-title">무엇을 세고, 무엇은 세지 않는가</h2>
+    </div>
+
+    <div class="method">
+      <div class="mcard">
+        <span class="mnum">RULE 1</span>
+        <h3>공간과 무게를 가른다</h3>
+        <p>용량은 단수 × 선반 길이(선형 미터)이고, 사용률은 그 용량에 대한 지금 사용입니다. 적재 중량은 서가 전체 무게로 한도와 견줍니다. 선반 위 무게 배분, 서고 바닥의 하중 한도, 서가 자체의 노후는 이 도구가 보지 못하며 그 사실을 보고서에 적습니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 2</span>
+        <h3>기준값은 이 도구의 것</h3>
+        <p>빠듯 85%, 초과 100%, 적재 하중 85%, 서고 안 사용률 흩어짐 0.12, 서가 번호 건너뜀, 선반 1단 0.5~1.5m는 법령이 아니라 이 도구가 정한 실무 기준입니다. 여유 기준은 화면에서 바꿀 수 있지만 85%가 기본입니다.</p>
+      </div>
+      <div class="mcard">
+        <span class="mnum">RULE 3</span>
+        <h3>목록은 남지 않는다</h3>
+        <p>붙여넣은 목록은 브라우저 안에서만 읽고, 판정이 끝나면 아무것도 저장하지 않습니다. 내려받는 보고서·CSV는 사용자가 직접 저장할 때만 만들어집니다. 표본은 모두 가상 기관의 가상 서가입니다.</p>
+      </div>
+    </div>
+
+    <div class="note">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1d3b34" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+      <p>연간 증가가 없거나 0이면 포화 시점을 계산하지 못하고, 그 사실을 보고서에 적습니다. 포화 연도는 지금의 증가율이 그대로 이어진다고 가정한 값이며, 이관·폐기로 공간이 비면 달라집니다. 서고 사이 이동은 같은 서고 안에서만 계산합니다.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div class="foot-brand">
+        <strong>Shelfplan</strong>
+        <p>서가 목록에서 여유율·포화 시점·적재 균형·하중을 여덟 신호로 판정하고 5년 뒤 포화 서고와 배치 제안을 만드는 정적 페이지입니다. 목록을 저장하거나 어디로 보내지 않습니다.</p>
+      </div>
+      <nav class="foot-links" aria-label="바닥글 링크">
+        <a href="https://github.com/changgi/shelfplan">GitHub 저장소</a>
+        <a href="https://github.com/changgi/shelfplan/blob/main/README.md">사용 안내</a>
+        <a href="https://github.com/changgi/shelfplan/blob/main/LICENSE">MIT 라이선스</a>
+        <a href="#method">판정 기준</a>
+        <a href="https://changgi.archives.ai.kr/">만든 사람</a>
+      </nav>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 송창기 · MIT License · 개인정보 처리 없음(no server)</span>
+      <span>버전 <code>v1.0.0</code> · 외부 CDN 0 · 정적 페이지</span>
+    </div>
+  </div>
+</footer>
+
+<noscript>
+  <p style="padding:16px;background:#f8e7dd;color:#6f2f10">이 도구는 브라우저에서 서가를 셉니다. JavaScript를 켜 주세요.</p>
+</noscript>
+
+<script type="module" src="assets/app.js?v=20261209a"></script>
+</body>
+</html>

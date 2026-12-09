@@ -1,0 +1,8 @@
+node_modules/
+reports/
+snapshots/
+__pycache__/
+_engine_probe.mjs
+*.pyc
+_*.png
+_*.py

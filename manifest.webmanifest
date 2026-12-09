@@ -1,0 +1,14 @@
+{
+  "name": "Shelfplan — 서가 수용 판정",
+  "short_name": "Shelfplan",
+  "description": "서가 목록에서 여유율·포화 시점·적재 균형·하중을 판정하고 5년 뒤 포화 서고와 배치 제안을 만듭니다.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f2e9",
+  "theme_color": "#22304d",
+  "lang": "ko",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

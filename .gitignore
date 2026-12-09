@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 reports/
 snapshots/
 __pycache__/
